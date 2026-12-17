@@ -1,0 +1,347 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "webhook-relay",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8813/api"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/session": {
+      "post": {
+        "summary": "建立示範工作階段",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "token"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "超過限流"
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "summary": "最近五十筆投遞",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uid": {
+                      "type": "integer"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "event": {
+                            "type": "string",
+                            "pattern": "^E[0-9]{1,12}$"
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "generation": {
+                            "type": "integer"
+                          },
+                          "attempts": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "retrying",
+                              "dead",
+                              "sent"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "event",
+                          "mode",
+                          "generation",
+                          "attempts",
+                          "status"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "uid",
+                    "events"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "憑證或簽章無效"
+          }
+        }
+      }
+    },
+    "/simulate": {
+      "post": {
+        "summary": "模擬簽署與驗證",
+        "parameters": [
+          {
+            "name": "bad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "duplicate"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "交易或狀態衝突"
+          },
+          "422": {
+            "description": "參數無效"
+          },
+          "401": {
+            "description": "憑證或簽章無效"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "pattern": "^E[0-9]{1,12}$"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "flaky",
+                      "offline"
+                    ]
+                  }
+                },
+                "required": [
+                  "event",
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hooks/{uid}": {
+      "post": {
+        "summary": "驗證 HMAC-SHA256(uid.time.rawBody) 並接受事件",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Time",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "duplicate"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "憑證或簽章無效"
+          },
+          "404": {
+            "description": "找不到資源"
+          },
+          "409": {
+            "description": "交易或狀態衝突"
+          },
+          "422": {
+            "description": "參數無效"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "pattern": "^E[0-9]{1,12}$"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "flaky",
+                      "offline"
+                    ]
+                  }
+                },
+                "required": [
+                  "event",
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/{event}/replay": {
+      "post": {
+        "summary": "重送死信或停滯事件",
+        "parameters": [
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^E[0-9]{1,12}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "queued"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到資源"
+          },
+          "409": {
+            "description": "交易或狀態衝突"
+          },
+          "401": {
+            "description": "憑證或簽章無效"
+          }
+        }
+      }
+    }
+  }
+}
